@@ -1,0 +1,47 @@
+"""Read-only HTTPS sources; no database writes or private raw data exposure."""
+import base64, json, zlib, urllib.request, urllib.parse, urllib.error
+from datetime import datetime, timezone, timedelta
+from physics_mos_v2.v25 import FIELDS
+from physics_mos_v2.physics import finite
+from urllib.parse import urlsplit
+MAX_RESPONSE=8_000_000
+def get_json(url, params, headers=None):
+    req=urllib.request.Request(url+'?'+urllib.parse.urlencode(params),headers={'Accept':'application/json',**(headers or {})})
+    with urllib.request.urlopen(req,timeout=18) as r:
+        b=r.read(MAX_RESPONSE+1)
+        if len(b)>MAX_RESPONSE: raise ValueError('Nguồn quá lớn')
+        return json.loads(b)
+def fetch_ifs(lat,lon):
+    return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs',hourly=','.join(FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+def validate_config(url,key):
+    url=url.rstrip('/')
+    u=urlsplit(url)
+    if u.scheme!='https' or not u.hostname or not u.hostname.endswith('.supabase.co') or u.username or u.password or u.port or u.path or u.query or u.fragment: raise ValueError('Project URL không hợp lệ')
+    if not isinstance(key,str) or not key.startswith('sb_publishable_'): raise ValueError('Chỉ chấp nhận publishable key hiện đại (không dùng secret/service_role)')
+    return url
+def fetch_products(url,key,code):
+    url=validate_config(url,key)
+    data=get_json(url+'/rest/v1/sanbay_runs',{'select':'name,captured,body','name':f'like.site-v1-{code}-*','order':'captured.desc','limit':'1'}, {'apikey':key})
+    if not isinstance(data,list) or len(data)!=1 or not data[0]['name'].startswith(f'site-v1-{code}-'): raise ValueError('Không tìm thấy sản phẩm sân bay')
+    return data[0]
+def decode_product(body):
+    if not isinstance(body,str) or len(body)>2_000_000: raise ValueError('Payload không hợp lệ')
+    d=zlib.decompressobj(); content=d.decompress(base64.b64decode(body,validate=True),20_000_001)
+    if len(content)>20_000_000 or not d.eof or d.unused_data: raise ValueError('Dữ liệu nén quá lớn hoặc không hoàn chỉnh')
+    rows=json.loads(content)
+    if not isinstance(rows,list) or not 1<=len(rows)<=1000: raise ValueError('Sản phẩm không hợp lệ')
+    result=[];seen=set()
+    for r in rows:
+        t=datetime.fromisoformat(r['forecast_time'])
+        if t.tzinfo is None: t=t.replace(tzinfo=timezone(timedelta(hours=7)))
+        t=t.astimezone(timezone.utc)
+        if t in seen: raise ValueError('Giờ sản phẩm trùng')
+        seen.add(t)
+        def valid(k,lo,hi):
+            v=r.get(k);return v if finite(v) and lo<=v<=hi else None
+        unit=r.get('wind_unit');factor={'kmh':1/1.852,'ms':1/0.5144444444444445,'m/s':1/0.5144444444444445,'kn':1,'kt':1}.get(unit)
+        result.append({'valid_utc':t.isoformat(),'vis_raw_m':valid('visibility_raw',0,200000),'vis_processed_m':valid('visibility_m',0,200000),
+            'temp_c':valid('temperature_2m',-80,60),'td_c':valid('dew_point_2m',-80,60),
+            'wind_kt':r['wind_speed_10m']*factor if factor and valid('wind_speed_10m',0,500) is not None else None,
+            'source_label':r.get('vis_source') if isinstance(r.get('vis_source'),str) else 'Không rõ'})
+    return sorted(result,key=lambda r:r['valid_utc'])
