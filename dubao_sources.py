@@ -12,7 +12,8 @@ def get_json(url, params, headers=None):
         if len(b)>MAX_RESPONSE: raise ValueError('Nguồn quá lớn')
         return json.loads(b)
 def fetch_ifs(lat,lon):
-    return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs',hourly=','.join(FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+    from physics_mos_v2.v27 import EXTRA_FIELDS
+    return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs',hourly=','.join([*FIELDS,*EXTRA_FIELDS]),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
 def validate_config(url,key):
     url=url.rstrip('/')
     u=urlsplit(url)
@@ -49,3 +50,9 @@ def decode_product(body):
 def fetch_profile(lat,lon):
     from physics_mos_v2.v26 import PROFILE_FIELDS
     return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs025',hourly=','.join(PROFILE_FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+
+def fetch_upwind(dem):
+    from physics_mos_v2.v27 import UP_FIELDS,upstream_points,upstream_rows
+    points=upstream_points(dem)
+    j=get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=','.join(str(p['lat']) for p in points),longitude=','.join(str(p['lon']) for p in points),models='ecmwf_ifs',hourly=','.join(UP_FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+    return upstream_rows(j,points)

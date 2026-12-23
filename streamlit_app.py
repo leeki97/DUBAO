@@ -1,4 +1,4 @@
-"""DUBAO V2.6; research-only, no changes to legacy app.py."""
+"""DUBAO V2.7; research-only, no changes to legacy app.py."""
 from pathlib import Path
 from html import escape
 from datetime import datetime,timezone
@@ -7,7 +7,8 @@ import pandas as pd
 import streamlit as st
 from physics_mos_v2.v25 import parse_ifs
 from physics_mos_v2.v26 import profile_rows,cloud_diagnostic,terrain_diagnostic,optical_scenario,extinction_from_visibility
-from dubao_sources import fetch_ifs,fetch_products,decode_product,fetch_profile
+from dubao_sources import fetch_ifs,fetch_products,decode_product,fetch_profile,fetch_upwind
+from physics_mos_v2.v27 import merge_extras,hourly_guidance
 ROOT=Path(__file__).parent
 st.set_page_config(page_title="DUBAO • Khí tượng hàng không",page_icon="✈",layout="wide",initial_sidebar_state="collapsed")
 st.markdown("""<style>
@@ -33,9 +34,12 @@ with c3:
     st.caption("Dữ liệu trực tiếp")
     if st.button("↻ Tải lại",type="primary",use_container_width=True):st.cache_data.clear()
 a=sites[code]
-st.markdown(f'<div class="dubao-hero"><div class="dubao-kicker">DUBAO / {escape(code)}</div><h1>{escape(a["name"])}</h1><div class="dubao-status">Physics-MOS V2.6 · Chưa huấn luyện MOS</div><p>{a["lat"]:.4f}°N &nbsp; {a["lon"]:.4f}°E · Dự báo mô hình phục vụ nghiên cứu, không thay thế METAR / TAF.</p></div>',unsafe_allow_html=True)
+st.markdown(f'<div class="dubao-hero"><div class="dubao-kicker">DUBAO / {escape(code)}</div><h1>{escape(a["name"])}</h1><div class="dubao-status">Physics-MOS V2.7 · Chưa huấn luyện MOS</div><p>{a["lat"]:.4f}°N &nbsp; {a["lon"]:.4f}°E · Dự báo mô hình phục vụ nghiên cứu, không thay thế METAR / TAF.</p></div>',unsafe_allow_html=True)
 @st.cache_data(ttl=300,max_entries=64,show_spinner=False)
-def get_live(lat,lon,icao):return parse_ifs(fetch_ifs(lat,lon),icao)
+def get_live(lat,lon,icao):
+    payload=fetch_ifs(lat,lon); result=parse_ifs(payload,icao);result['rows']=merge_extras(result['rows'],payload);return result
+@st.cache_data(ttl=900,max_entries=2,show_spinner=False)
+def get_upwind():return fetch_upwind(dem)
 @st.cache_data(ttl=600,max_entries=16,show_spinner=False)
 def get_profile(lat,lon):
     j=fetch_profile(lat,lon);return profile_rows(j),j.get('elevation')
@@ -70,7 +74,7 @@ else:r={}
 if code=='VVTX' and not d.empty:
     try:prof,grid_z=get_profile(a['lat'],a['lon'])
     except Exception:pass
-live,terrain,old,science=st.tabs(["Tổng quan","Mây · Tầm nhìn · Địa hình","Kho SANBAY","Phương pháp"])
+live,hourly,terrain,old,science=st.tabs(["Tổng quan","Sương mù từng giờ","Mây · Tầm nhìn · Địa hình","Kho SANBAY","Phương pháp"])
 with live:
     st.subheader("Dự báo theo giờ")
     if d.empty:st.warning("Chưa có giờ dự báo hợp lệ.")
@@ -87,9 +91,45 @@ with live:
             st.dataframe([{'Hướng thực (°)':heading,'Ngược (kt)':r.get(f'rwy{i}_headwind_kt'),'Xuôi (kt)':r.get(f'rwy{i}_tailwind_kt'),'Ngang (kt)':r.get(f'rwy{i}_crosswind_kt'),'Giật ngang (kt)':r.get(f'rwy{i}_gust_cross_kt')} for i,heading in enumerate([128.79,308.80],1)],hide_index=True)
         st.caption("Mật độ ISA tại điểm mô hình không phải hiệu năng sân bay; gió giật ngang giả định cùng hướng trung bình.")
         with st.expander("Bảng dự báo đầy đủ & tải CSV"):
-            st.dataframe(d,hide_index=True);st.download_button("Tải CSV dự báo",d.to_csv(index=False),f"{code}_IFS_Physics_V26.csv","text/csv")
+            st.dataframe(d,hide_index=True);st.download_button("Tải CSV dự báo",d.to_csv(index=False),f"{code}_IFS_Physics_V27.csv","text/csv")
         if result['qc']:st.warning("Có trường thiếu hoặc ngoài miền hợp lệ; giữ giá trị trống.")
         with st.expander("Kiểm tra nguồn dữ liệu"):st.json({k:v for k,v in result.items() if k!='rows'})
+with hourly:
+    st.subheader("Dự báo vật lý theo giờ · VVTX")
+    if code!='VVTX':st.info("Chẩn đoán V2.7 đang ưu tiên VVTX. Chọn VVTX để xem.")
+    elif d.empty:st.warning("Không có dữ liệu IFS hợp lệ.")
+    else:
+        st.caption("VIS IFS gốc, tín hiệu sương mù, lớp mây lấy mẫu và kịch bản chuyển tải khối khí theo địa hình. Không có xác suất MOS.")
+        try:
+            with st.spinner("Đang đọc tám điểm thượng lưu IFS…"):upwind=get_upwind()
+        except Exception:upwind={}
+        if not upwind:st.warning("Không có dữ liệu thượng lưu hợp lệ. Không tính kịch bản VIS địa hình.")
+        else:st.success(f"Đã đọc {len(upwind)}/8 sector thượng lưu · cách ARP 15 km")
+        radius=st.slider("Bán kính giọt giả định (µm) — kịch bản quang học",min_value=3,max_value=30,value=10,step=1)
+        st.caption("10 µm là lựa chọn minh họa có thể thay đổi, không phải hệ số VVTX được huấn luyện. Mô hình khối khí đoạn nhiệt ẩm lý tưởng, không có trộn, mưa rơi hoặc trao đổi nhiệt bề mặt.")
+        guidance=hourly_guidance(result['rows'],prof,grid_z,dem,upwind,radius)
+        g=frame(guidance,horizon)
+        cur=g.iloc[min(selected,len(g)-1)].to_dict()
+        st.markdown("#### Tín hiệu tại giờ đang chọn")
+        st.info(cur['fog_status']+" · "+cur['low_cloud_screen'])
+        metric_grid([('VIS IFS',n(cur['vis_ifs_m'],'m',0)),('MOR khối khí',n(cur['parcel_mor_m'],'m',0)),('VIS kịch bản thấp',n(cur['vis_terrain_scenario_m'],'m',0)),
+            ('LWC khối khí',n(cur['parcel_lwc_gm3'],'g/m³',4)),('Chênh cao chuyển tải',n(cur['parcel_dz_m'],'m',0)),('Chiều cao PBL mô hình',n(cur['pbl_m'],'m',0))])
+        st.caption("VIS kịch bản thấp = min(VIS IFS, MOR khối khí), chỉ khi khối khí có nước lỏng ngưng kết. Đây là hai ước lượng thay thế, không phải cộng extinction; không thay giá trị VIS gốc. Không có condensate không chứng minh không có sương mù.")
+        st.markdown("#### Diễn biến tầm nhìn")
+        names={'vis_ifs_m':'VIS IFS gốc (m)','vis_terrain_scenario_m':'VIS kịch bản thấp (m)'}
+        cols=[k for k in names if g[k].notna().any()]
+        if cols:st.line_chart(g.set_index('Giờ ICT')[cols].rename(columns=names),height=260)
+        st.markdown("#### Mây thấp và LCL")
+        names2={'cloud_candidate_lower_ft':'Cận dưới mẫu (ft)','cloud_candidate_upper_ft':'Cận trên mẫu (ft)','lcl_ft_agl':'LCL (ft AGL)'}
+        cc=[k for k in names2 if g[k].notna().any()]
+        if cc:st.line_chart(g.set_index('Giờ ICT')[cc].rename(columns=names2),height=245)
+        st.caption("Cận lấy mẫu pressure-level 0,25° không phải ceiling. Ngưỡng 1000 ft chỉ để căn cứ xem xét mô hình, không phải giới hạn khai thác.")
+        st.markdown("#### Bảng từng giờ")
+        names3={'Giờ ICT':'Giờ ICT','fog_status':'Tín hiệu sương mù','low_cloud_screen':'Mây thấp (sàng lọc)','vis_ifs_m':'VIS IFS (m)','vis_terrain_scenario_m':'VIS kịch bản (m)','parcel_mor_m':'MOR khối khí (m)','parcel_lwc_gm3':'LWC (g/m³)','cloud_candidate_lower_ft':'Mây cận dưới (ft)','cloud_candidate_upper_ft':'Mây cận trên (ft)','lcl_ft_agl':'LCL (ft)','rh_pct':'RH (%)','wind_kt':'Gió (kt)','precip_mm':'Mưa (mm/h trước)','pbl_m':'PBL (m)','parcel_status':'Trạng thái khối khí','upwind_bearing_deg':'Hướng thượng lưu (°)','parcel_dz_m':'Δz (m)'}
+        st.dataframe(g[list(names3)].rename(columns=names3),hide_index=True,height=450)
+        st.download_button("Tải CSV chẩn đoán từng giờ",g.to_csv(index=False),f"VVTX_Physics_V27_r{radius}um.csv","text/csv")
+        with st.expander("Cách đọc trạng thái và điều kiện áp dụng"):
+            st.markdown("IFS mã 45/48: tín hiệu từ mã thời tiết mô hình, không phải METAR. VIS < 1000 m + RH ≥ 95% + không mưa: sàng lọc gần bão hòa. Hỗ trợ bức xạ: bức xạ sóng ngắn bằng 0 trong giờ trước, T giảm trong 1 giờ, RH ≥95%, không mưa, gió ≤8 kt. Đây là ngưỡng nghiên cứu, không phải hệ số fit VVTX. DIRECTION_MISMATCH / NO_UPWIND / NO_SECTOR: không đủ thông tin để chuyển tải. NO_CONDENSATE: khối khí giả định không tạo nước lỏng. Không suy ra loại sương mù thực tế hoặc xác suất.")
 with terrain:
     st.subheader("Tầm nhìn và trần mây")
     if d.empty:st.info("Chưa có dữ liệu mô hình.")
@@ -142,6 +182,6 @@ with old:
         except Exception as exc:st.warning(f"Không đọc được kho ({type(exc).__name__}); không sửa bảng nguồn.")
 with science:
     st.subheader("Phương pháp và giới hạn")
-    st.markdown("- Vật lý: Magnus pha nước, Bolton LCL, khí lý tưởng ẩm, ISA; quang học MOR và triệt tiêu giọt; nhiệt độ thế và N² khô; địa hình DEM.\n- Tầm nhìn vận hành vẫn là IFS nguyên bản. Kịch bản quang học không được cộng vào dự báo.\n- Trần mây chưa xác định; khoảng lớp mây từ profile không phải ceiling sân bay.\n- MOS chưa huấn luyện; không áp dụng hệ số cũ, không công bố RMSE/MAE/POD/FAR khi thiếu đối chứng.\n- Không suy diễn RVR, LLWS, microburst, icing, dông hoặc cảnh báo khai thác từ dữ liệu không đủ.")
+    st.markdown("- Vật lý: Magnus pha nước, Bolton LCL, khí lý tưởng ẩm, ISA; quang học MOR và triệt tiêu giọt; nhiệt độ thế và N² khô; địa hình DEM.\n- Tầm nhìn nguồn vẫn là IFS nguyên bản. Kịch bản khối khí thượng lưu theo từng giờ được hiển thị riêng, không tự động thay VIS; không cộng extinction.\n- Trần mây chưa xác định; khoảng lớp mây từ profile không phải ceiling sân bay.\n- MOS chưa huấn luyện; không áp dụng hệ số cũ, không công bố RMSE/MAE/POD/FAR khi thiếu đối chứng.\n- Không suy diễn RVR, LLWS, microburst, icing, dông hoặc cảnh báo khai thác từ dữ liệu không đủ.")
     st.markdown("[ECMWF Forecast API](https://open-meteo.com/en/docs/ecmwf-api) · [Copernicus DEM qua Elevation API](https://open-meteo.com/en/docs/elevation-api) · [FAA AIM 7-1-14](https://www.faa.gov/air_traffic/publications/aim_html/chap7_section_1.html) · [AIP VVTX 19/03/2026](https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-03-19-AIRAC/html/eAIP/VV-AD-2.VVTX-en-GB.html)")
-st.caption("DUBAO · Physics-MOS V2.6 · Dữ liệu mô hình nghiên cứu · Không phục vụ quyết định khai thác bay.")
+st.caption("DUBAO · Physics-MOS V2.7 · Dữ liệu mô hình nghiên cứu · Không phục vụ quyết định khai thác bay.")
