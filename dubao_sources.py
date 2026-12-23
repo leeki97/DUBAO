@@ -2,7 +2,7 @@
 import base64, json, zlib, urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timezone, timedelta
 from physics_mos_v2.v25 import FIELDS
-from physics_mos_v2.physics import finite
+from physics_mos_v2.physics import finite,humidity
 from urllib.parse import urlsplit
 MAX_RESPONSE=8_000_000
 def get_json(url, params, headers=None):
@@ -72,7 +72,8 @@ def fetch_network(sites):
     # One batch, only minimal fields, distinct airport coordinates; no 22x extended API calls.
     from physics_mos_v2.v27 import hourly_fields
     from physics_mos_v2.v28 import WX
-    fields={k:FIELDS[k] for k in ('visibility','wind_speed_10m','wind_direction_10m','wind_gusts_10m','temperature_2m','cloud_cover_low')}
+    fields={k:FIELDS[k] for k in ('visibility','wind_speed_10m','wind_direction_10m','wind_gusts_10m','temperature_2m','dew_point_2m','cloud_cover_low')}
+    fields.update({'pressure_msl':('hPa',800,1150),'precipitation':('mm',0,1000)})
     fields['weather_code']=('wmo code',0,99)
     j=get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=','.join(str(p['lat']) for p in sites),longitude=','.join(str(p['lon']) for p in sites),models='ecmwf_ifs',hourly=','.join(fields),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
     if not isinstance(j,list) or len(j)!=len(sites):raise ValueError('network count')
@@ -80,7 +81,9 @@ def fetch_network(sites):
     for i,(p,a) in enumerate(zip(sites,j)):
         if ('location_id' in a and a['location_id']!=i) or not finite(a.get('latitude'),a.get('longitude')) or abs(a['latitude']-p['lat'])>.2 or abs(a['longitude']-p['lon'])>.2:continue
         for t,r in hourly_fields(a,fields).items():
-            out.append({'code':p['code'],'valid_utc':t,**r,'weather_model':WX.get(r['weather_code'],'Thiếu / mã khác')})
+            T,Td=r.get('temperature_2m'),r.get('dew_point_2m')
+            rh=humidity(T,Td) if finite(T,Td) and -45<=Td<=T<=60 else None
+            out.append({'code':p['code'],'valid_utc':t,**r,'rh_pct':rh,'weather_model':WX.get(r['weather_code'],'Thiếu / mã khác')})
     return out
 
 def fetch_context(dem,site):
@@ -91,3 +94,17 @@ def fetch_context(dem,site):
     j=get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=','.join(str(p['lat']) for p in points),longitude=','.join(str(p['lon']) for p in points),models='ecmwf_ifs',hourly=','.join(fields),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
     if not isinstance(j,list) or len(j)!=len(points) or any('location_id' in a and a['location_id']!=i for i,a in enumerate(j)):raise ValueError('context count/order')
     return upstream_rows(j[:len(local)],local),regional_rows(j[len(local):],regional)
+
+def fetch_network_flow(sites):
+    """850-hPa network batch, return only above-ground valid levels; separate IFS025 source."""
+    from physics_mos_v2.v27 import hourly_fields
+    fields={'wind_speed_850hPa':('kn',0,250),'wind_direction_850hPa':('°',0,360),'geopotential_height_850hPa':('m',-1000,20000)}
+    j=get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=','.join(str(p['lat']) for p in sites),longitude=','.join(str(p['lon']) for p in sites),models='ecmwf_ifs025',hourly=','.join(fields),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+    if not isinstance(j,list) or len(j)!=len(sites):raise ValueError('network profile count')
+    out=[]
+    for i,(p,a) in enumerate(zip(sites,j)):
+        if ('location_id' in a and a['location_id']!=i) or not finite(a.get('latitude'),a.get('longitude'),a.get('elevation')) or abs(a['latitude']-p['lat'])>.3 or abs(a['longitude']-p['lon'])>.3:continue
+        for t,r in hourly_fields(a,fields).items():
+            if finite(r['geopotential_height_850hPa']) and r['geopotential_height_850hPa']>a['elevation']:
+                out.append({'code':p['code'],'valid_utc':t,**r})
+    return out

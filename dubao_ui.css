@@ -43,3 +43,47 @@
 .db-hour-table .db-vis{font-size:14px}.db-hour-table .db-wind:last-child{grid-column:1/-1}
 .db-day h3{font-size:14px;padding:9px 10px}
 }
+/* Mobile-first compact table, wider groups scroll locally with sticky hour. */
+.dubao-hero h1{padding:0!important;margin:7px 0!important}
+[data-baseweb="tab-list"],[role="tablist"]{column-gap:8px!important}
+button[role="tab"]{padding:9px 12px!important;min-height:42px}
+.db-wx-short{display:none}.db-subval{display:block;color:#526a7c;font-size:11px;line-height:1.3;margin-top:3px}
+.db-hour-table.db-compact{table-layout:fixed}
+.db-compact th:first-child{width:12%}.db-compact th:nth-child(2){width:27%}.db-compact th:nth-child(3){width:19%}.db-compact th:nth-child(4){width:24%}.db-compact th:nth-child(5){width:18%}
+.db-report{border:1px solid #dbe6eb;border-radius:11px;background:white;color:#173950;margin:7px 0;overflow:hidden}
+.db-report summary{display:grid;grid-template-columns:150px minmax(0,1fr) 20px;align-items:center;gap:9px;padding:12px 14px;cursor:pointer;list-style:none}
+.db-report summary::-webkit-details-marker{display:none}
+.db-report summary b{font-size:17px;color:#145768}.db-report summary small{display:block;font-size:11px;color:#577083;font-weight:500}
+.db-report summary strong{font-size:13px;font-weight:650;overflow-wrap:anywhere}.db-report[open] summary{background:#eaf6f3;color:#174f52}
+.db-report[open] .db-chevron{transform:rotate(180deg)}.db-report-body{padding:13px 16px;font-size:14px;line-height:1.55}
+.db-report-body h4{font-size:14px!important;color:#126369;margin:12px 0 5px!important;padding:0!important}
+.db-report-body p{margin:0 0 7px!important}.db-report-context{color:#526b7a;font-size:12px}
+.db-phase{display:grid;grid-template-columns:125px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid #e7eef1}
+.db-phase b{color:#174b5d;font-size:13px}.db-phase small{display:block;font-weight:500;color:#526b7a;font-size:11px}
+.db-report-body li{margin:3px 0}
+@media(max-width:640px){
+.stMainBlockContainer{padding:3.1rem 10px 2rem!important}
+.dubao-hero{padding:11px 13px!important;margin-bottom:6px!important}.dubao-hero h1{font-size:1.22rem!important}.dubao-hero p{font-size:.72rem;line-height:1.35}.dubao-status{font-size:.67rem}
+.db-cards{gap:6px;margin:4px 0 9px}.db-card{padding:8px 9px}.db-value{margin:4px 0;font-size:1rem}
+[data-testid="stSelectbox"] [data-baseweb="select"]>div{min-height:43px}
+button[role="tab"]{padding:9px 10px!important;font-size:.78rem;white-space:nowrap}
+.db-hour-table,.db-hour-table tbody{display:table;width:100%;min-width:0!important}
+.db-hour-table tbody{display:table-row-group}
+.db-hour-table thead{position:static;width:auto;height:auto;clip:auto;overflow:visible;display:table-header-group}
+.db-hour-table tr{display:table-row;padding:0;border-bottom:1px solid #e5edf1}
+.db-hour-table td,.db-hour-table th{display:table-cell;padding:7px 3px!important;min-width:0;white-space:normal;vertical-align:middle;border-bottom:1px solid #e5edf1!important;font-size:12px!important;line-height:1.24;text-align:center!important}
+.db-hour-table td::before{display:none!important}
+.db-hour-table .db-time{font-size:12px!important}.db-hour-table .db-wx{text-align:center!important}
+.db-hour-table .db-vis{padding:3px 4px;font-size:11.5px;white-space:normal}
+.db-compact .db-wx-full{display:none}.db-compact .db-wx-short{display:block;font-size:11.5px}
+.db-compact .db-weather{display:block;font-size:16px;line-height:1.15;margin:0 0 2px}
+.db-compact th:first-child{width:15%}.db-compact th:nth-child(2){width:20%}.db-compact th:nth-child(3){width:21%}.db-compact th:nth-child(4){width:24%}.db-compact th:nth-child(5){width:20%}
+.db-compact .db-subval{font-size:10px}.db-compact .db-cloud{overflow-wrap:anywhere}
+.db-hour-table.db-wide{min-width:max-content!important;width:max-content}
+.db-wide th,.db-wide td{padding:9px 8px!important;min-width:80px;white-space:nowrap}
+.db-wide th:first-child,.db-wide td:first-child{position:sticky;left:0;background:#f4f9fa;z-index:1;min-width:60px;box-shadow:1px 0 #d7e4e9}
+.db-wide .db-selected td:first-child{background:#e3f5f2}
+.db-report summary{grid-template-columns:82px minmax(0,1fr) 14px;gap:7px;padding:10px}
+.db-report summary b{font-size:15px}.db-report summary small{font-size:10px}.db-report summary strong{font-size:12px;line-height:1.35}
+.db-report-body{padding:10px;font-size:13px}.db-phase{grid-template-columns:82px 1fr;gap:6px}.db-phase b{font-size:12px}.db-phase small{font-size:10px}
+}
