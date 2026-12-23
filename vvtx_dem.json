@@ -1,0 +1,354 @@
+{
+  "source": "Open-Meteo Elevation API / Copernicus DEM GLO-90",
+  "retrieved": "2026-12-23",
+  "arp": {
+    "lat": 19.9025,
+    "lon": 105.4691666667,
+    "elevation_m": 19
+  },
+  "points": [
+    {
+      "bearing": null,
+      "km": 0,
+      "lat": 19.9025,
+      "lon": 105.4691666667,
+      "elevation_m": 18
+    },
+    {
+      "bearing": 0,
+      "km": 5,
+      "lat": 19.947466,
+      "lon": 105.469167,
+      "elevation_m": 15
+    },
+    {
+      "bearing": 0,
+      "km": 15,
+      "lat": 20.037398,
+      "lon": 105.469167,
+      "elevation_m": 28
+    },
+    {
+      "bearing": 0,
+      "km": 30,
+      "lat": 20.172296,
+      "lon": 105.469167,
+      "elevation_m": 92
+    },
+    {
+      "bearing": 22.5,
+      "km": 5,
+      "lat": 19.944042,
+      "lon": 105.487472,
+      "elevation_m": 13
+    },
+    {
+      "bearing": 22.5,
+      "km": 15,
+      "lat": 20.027121,
+      "lon": 105.524112,
+      "elevation_m": 10
+    },
+    {
+      "bearing": 22.5,
+      "km": 30,
+      "lat": 20.151725,
+      "lon": 105.579145,
+      "elevation_m": 75
+    },
+    {
+      "bearing": 45,
+      "km": 5,
+      "lat": 19.934293,
+      "lon": 105.502989,
+      "elevation_m": 11
+    },
+    {
+      "bearing": 45,
+      "km": 15,
+      "lat": 19.997859,
+      "lon": 105.570674,
+      "elevation_m": 15
+    },
+    {
+      "bearing": 45,
+      "km": 30,
+      "lat": 20.093159,
+      "lon": 105.672305,
+      "elevation_m": 9
+    },
+    {
+      "bearing": 67.5,
+      "km": 5,
+      "lat": 19.919702,
+      "lon": 105.513354,
+      "elevation_m": 11
+    },
+    {
+      "bearing": 67.5,
+      "km": 15,
+      "lat": 19.954074,
+      "lon": 105.601756,
+      "elevation_m": 9
+    },
+    {
+      "bearing": 67.5,
+      "km": 30,
+      "lat": 20.00555,
+      "lon": 105.734432,
+      "elevation_m": 7
+    },
+    {
+      "bearing": 90,
+      "km": 5,
+      "lat": 19.902494,
+      "lon": 105.516989,
+      "elevation_m": 10
+    },
+    {
+      "bearing": 90,
+      "km": 15,
+      "lat": 19.902443,
+      "lon": 105.612633,
+      "elevation_m": 8
+    },
+    {
+      "bearing": 90,
+      "km": 30,
+      "lat": 19.90227,
+      "lon": 105.7561,
+      "elevation_m": 7
+    },
+    {
+      "bearing": 112.5,
+      "km": 5,
+      "lat": 19.885287,
+      "lon": 105.513344,
+      "elevation_m": 8
+    },
+    {
+      "bearing": 112.5,
+      "km": 15,
+      "lat": 19.850828,
+      "lon": 105.60167,
+      "elevation_m": 9
+    },
+    {
+      "bearing": 112.5,
+      "km": 30,
+      "lat": 19.799058,
+      "lon": 105.734086,
+      "elevation_m": 3
+    },
+    {
+      "bearing": 135,
+      "km": 5,
+      "lat": 19.870701,
+      "lon": 105.502975,
+      "elevation_m": 20
+    },
+    {
+      "bearing": 135,
+      "km": 15,
+      "lat": 19.807084,
+      "lon": 105.570552,
+      "elevation_m": 19
+    },
+    {
+      "bearing": 135,
+      "km": 30,
+      "lat": 19.711611,
+      "lon": 105.671816,
+      "elevation_m": 2
+    },
+    {
+      "bearing": 157.5,
+      "km": 5,
+      "lat": 19.860956,
+      "lon": 105.487463,
+      "elevation_m": 16
+    },
+    {
+      "bearing": 157.5,
+      "km": 15,
+      "lat": 19.777862,
+      "lon": 105.524026,
+      "elevation_m": 39
+    },
+    {
+      "bearing": 157.5,
+      "km": 30,
+      "lat": 19.653207,
+      "lon": 105.578799,
+      "elevation_m": 59
+    },
+    {
+      "bearing": 180,
+      "km": 5,
+      "lat": 19.857534,
+      "lon": 105.469167,
+      "elevation_m": 36
+    },
+    {
+      "bearing": 180,
+      "km": 15,
+      "lat": 19.767602,
+      "lon": 105.469167,
+      "elevation_m": 114
+    },
+    {
+      "bearing": 180,
+      "km": 30,
+      "lat": 19.632704,
+      "lon": 105.469167,
+      "elevation_m": 125
+    },
+    {
+      "bearing": 202.5,
+      "km": 5,
+      "lat": 19.860956,
+      "lon": 105.450871,
+      "elevation_m": 38
+    },
+    {
+      "bearing": 202.5,
+      "km": 15,
+      "lat": 19.777862,
+      "lon": 105.414307,
+      "elevation_m": 227
+    },
+    {
+      "bearing": 202.5,
+      "km": 30,
+      "lat": 19.653207,
+      "lon": 105.359534,
+      "elevation_m": 689
+    },
+    {
+      "bearing": 225,
+      "km": 5,
+      "lat": 19.870701,
+      "lon": 105.435358,
+      "elevation_m": 32
+    },
+    {
+      "bearing": 225,
+      "km": 15,
+      "lat": 19.807084,
+      "lon": 105.367781,
+      "elevation_m": 121
+    },
+    {
+      "bearing": 225,
+      "km": 30,
+      "lat": 19.711611,
+      "lon": 105.266518,
+      "elevation_m": 316
+    },
+    {
+      "bearing": 247.5,
+      "km": 5,
+      "lat": 19.885287,
+      "lon": 105.424989,
+      "elevation_m": 39
+    },
+    {
+      "bearing": 247.5,
+      "km": 15,
+      "lat": 19.850828,
+      "lon": 105.336664,
+      "elevation_m": 151
+    },
+    {
+      "bearing": 247.5,
+      "km": 30,
+      "lat": 19.799058,
+      "lon": 105.204247,
+      "elevation_m": 84
+    },
+    {
+      "bearing": 270,
+      "km": 5,
+      "lat": 19.902494,
+      "lon": 105.421344,
+      "elevation_m": 24
+    },
+    {
+      "bearing": 270,
+      "km": 15,
+      "lat": 19.902443,
+      "lon": 105.3257,
+      "elevation_m": 60
+    },
+    {
+      "bearing": 270,
+      "km": 30,
+      "lat": 19.90227,
+      "lon": 105.182233,
+      "elevation_m": 1042
+    },
+    {
+      "bearing": 292.5,
+      "km": 5,
+      "lat": 19.919702,
+      "lon": 105.42498,
+      "elevation_m": 18
+    },
+    {
+      "bearing": 292.5,
+      "km": 15,
+      "lat": 19.954074,
+      "lon": 105.336577,
+      "elevation_m": 109
+    },
+    {
+      "bearing": 292.5,
+      "km": 30,
+      "lat": 20.00555,
+      "lon": 105.203901,
+      "elevation_m": 536
+    },
+    {
+      "bearing": 315,
+      "km": 5,
+      "lat": 19.934293,
+      "lon": 105.435344,
+      "elevation_m": 16
+    },
+    {
+      "bearing": 315,
+      "km": 15,
+      "lat": 19.997859,
+      "lon": 105.367659,
+      "elevation_m": 76
+    },
+    {
+      "bearing": 315,
+      "km": 30,
+      "lat": 20.093159,
+      "lon": 105.266028,
+      "elevation_m": 68
+    },
+    {
+      "bearing": 337.5,
+      "km": 5,
+      "lat": 19.944042,
+      "lon": 105.450861,
+      "elevation_m": 18
+    },
+    {
+      "bearing": 337.5,
+      "km": 15,
+      "lat": 20.027121,
+      "lon": 105.414221,
+      "elevation_m": 30
+    },
+    {
+      "bearing": 337.5,
+      "km": 30,
+      "lat": 20.151725,
+      "lon": 105.359188,
+      "elevation_m": 74
+    }
+  ]
+}

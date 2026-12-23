@@ -45,3 +45,7 @@ def decode_product(body):
             'wind_kt':r['wind_speed_10m']*factor if factor and valid('wind_speed_10m',0,500) is not None else None,
             'source_label':r.get('vis_source') if isinstance(r.get('vis_source'),str) else 'Không rõ'})
     return sorted(result,key=lambda r:r['valid_utc'])
+
+def fetch_profile(lat,lon):
+    from physics_mos_v2.v26 import PROFILE_FIELDS
+    return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs025',hourly=','.join(PROFILE_FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
