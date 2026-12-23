@@ -11,7 +11,7 @@ from dubao_sources import fetch_ifs,fetch_products,decode_product,fetch_profile
 ROOT=Path(__file__).parent
 st.set_page_config(page_title="DUBAO • Khí tượng hàng không",page_icon="✈",layout="wide",initial_sidebar_state="collapsed")
 st.markdown("""<style>
-.stMainBlockContainer{max-width:1440px;padding-top:2.2rem;padding-bottom:3rem}
+.stMainBlockContainer{max-width:1440px;padding-top:4rem;padding-bottom:3rem}
 [data-testid="stMetric"]{background:#fff;border:1px solid #dbe5ee;border-radius:16px;padding:16px 17px;box-shadow:0 3px 12px #1838540a}
 [data-testid="stMetricLabel"]{color:#506379;font-size:.85rem}
 [data-testid="stMetricValue"]{color:#122b46;font-weight:720;font-size:clamp(1.25rem,2.2vw,2rem)}
@@ -22,7 +22,7 @@ st.markdown("""<style>
 .dubao-status{display:inline-block;background:#ffffff17;border:1px solid #ffffff30;border-radius:20px;padding:5px 13px;font-size:.78rem;color:#d6f2ef}
 [data-testid="stTabs"] [role="tablist"]{gap:.5rem;overflow-x:auto}
 [data-testid="stTabs"] button[role="tab"]{padding:.65rem .8rem;font-weight:600;white-space:nowrap}
-@media(max-width:640px){.stMainBlockContainer{padding-left:1rem;padding-right:1rem;padding-top:2rem}.dubao-hero{padding:20px 18px;border-radius:12px}.dubao-hero h1{font-size:1.85rem}[data-testid="stMetric"]{padding:12px;border-radius:12px}[data-testid="stMetricValue"]{font-size:1.35rem}.stTabs button[role="tab"]{font-size:.8rem;padding:.4rem!important}}
+@media(max-width:640px){.stMainBlockContainer{padding-left:1rem;padding-right:1rem;padding-top:3.75rem}.dubao-hero{padding:20px 18px;border-radius:12px}.dubao-hero h1{font-size:1.85rem}[data-testid="stMetric"]{padding:12px;border-radius:12px}[data-testid="stMetricValue"]{font-size:1.35rem}.stTabs button[role="tab"]{font-size:.8rem;padding:.4rem!important}[data-testid="stHorizontalBlock"]{flex-wrap:wrap;gap:.6rem}[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]{min-width:min(100%,140px);flex:1 1 140px;width:auto!important}}
 </style>""",unsafe_allow_html=True)
 sites={a['code']:a for a in json.loads((ROOT/'airports_v25.json').read_text())}
 dem=json.loads((ROOT/'vvtx_dem.json').read_text())
