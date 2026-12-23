@@ -10,22 +10,10 @@ from physics_mos_v2.v26 import profile_rows,cloud_diagnostic,terrain_diagnostic,
 from dubao_sources import fetch_ifs,fetch_products,decode_product,fetch_profile,fetch_upwind,fetch_dem,fetch_network,fetch_context
 from physics_mos_v2.v27 import merge_extras,hourly_fields
 from physics_mos_v2.v28 import enrich,NEW_FIELDS,REGIONS,REGION_NAMES,TERRAIN_NAMES,season
+from dubao_ui import hour_table,overview_cards,local_time
 ROOT=Path(__file__).parent
-st.set_page_config(page_title="DUBAO • Khí tượng hàng không",page_icon="✈",layout="wide",initial_sidebar_state="collapsed")
-st.markdown("""<style>
-.stMainBlockContainer{max-width:1440px;padding-top:4rem;padding-bottom:3rem}
-[data-testid="stMetric"]{background:#fff;border:1px solid #dbe5ee;border-radius:16px;padding:16px 17px;box-shadow:0 3px 12px #1838540a}
-[data-testid="stMetricLabel"]{color:#506379;font-size:.85rem}
-[data-testid="stMetricValue"]{color:#122b46;font-weight:720;font-size:clamp(1.25rem,2.2vw,2rem)}
-.dubao-hero{background:linear-gradient(115deg,#092b45,#17586e);color:#fff;padding:26px 30px;border-radius:18px;margin:0 0 18px;box-shadow:0 8px 25px #103c4d22}
-.dubao-hero h1{font-size:clamp(1.8rem,4vw,3rem);margin:.3rem 0;color:white;line-height:1.14}
-.dubao-hero p{color:#cbe3ea;margin:.5rem 0 0;font-size:.93rem}
-.dubao-kicker{color:#9ed4db;font-size:.76rem;font-weight:700;letter-spacing:.13em}
-.dubao-status{display:inline-block;background:#ffffff17;border:1px solid #ffffff30;border-radius:20px;padding:5px 13px;font-size:.78rem;color:#d6f2ef}
-[data-testid="stTabs"] [role="tablist"]{gap:.5rem;overflow-x:auto}
-[data-testid="stTabs"] button[role="tab"]{padding:.65rem .8rem;font-weight:600;white-space:nowrap}
-@media(max-width:640px){.stMainBlockContainer{padding-left:1rem;padding-right:1rem;padding-top:3.75rem}.dubao-hero{padding:20px 18px;border-radius:12px}.dubao-hero h1{font-size:1.85rem}[data-testid="stMetric"]{padding:12px;border-radius:12px}[data-testid="stMetricValue"]{font-size:1.35rem}.stTabs button[role="tab"]{font-size:.8rem;padding:.4rem!important}[data-testid="stHorizontalBlock"]{flex-wrap:wrap;gap:.6rem}[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]{min-width:min(100%,140px);flex:1 1 140px;width:auto!important}}
-</style>""",unsafe_allow_html=True)
+st.set_page_config(page_title="DUBAO • Bảng dự báo sân bay",page_icon="✈",layout="wide",initial_sidebar_state="collapsed")
+st.markdown("<style>"+(ROOT/"dubao_ui.css").read_text()+"</style>",unsafe_allow_html=True)
 sites={a['code']:a for a in json.loads((ROOT/'airports_v25.json').read_text())}
 vvtx_dem=json.loads((ROOT/'vvtx_dem.json').read_text())
 c1,c2,c3=st.columns([2,1,1])
@@ -55,11 +43,12 @@ def setting(name):
     if os.getenv(name):return os.environ[name]
     try:return st.secrets.get(name,'')
     except Exception:return ''
+FORECAST_START=pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").floor("h")
 def frame(rows,h):
     d=pd.DataFrame(rows)
     if d.empty:return d
     d['Giờ ICT']=pd.to_datetime(d['valid_utc'],utc=True).dt.tz_convert('Asia/Ho_Chi_Minh')
-    return d[d['Giờ ICT']>=pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').floor('h')].head(h)
+    return d[d['Giờ ICT']>=FORECAST_START].head(h)
 def n(v,unit='',digits=1):
     return f"{v:,.{digits}f} {unit}" if pd.notna(v) else '—'
 def metric_grid(items):
@@ -72,7 +61,7 @@ try:
     d=frame(result['rows'],horizon)
 except Exception as exc:st.error(f"Không tải được IFS ({type(exc).__name__}). Không thay bằng dữ liệu giả.")
 if not d.empty:
-    st.caption("Chọn giờ để đồng bộ các chẩn đoán vật lý và địa hình; thời gian ICT (UTC+7).")
+    st.caption("Giờ Việt Nam (UTC+7) · Chọn một giờ để đồng bộ toàn bộ các phần.")
     selected=st.selectbox("Giờ dự báo",list(range(len(d))),format_func=lambda i:d.iloc[i]['Giờ ICT'].strftime('%d/%m %H:%M ICT'))
     r=d.iloc[selected].to_dict()
 else:r={}
@@ -84,41 +73,71 @@ if not d.empty:
     except Exception:pass
     site_meta={**a,'code':code}
     st.caption(f"{REGION_NAMES[REGIONS[code]]} · {TERRAIN_NAMES[a['terrain']]} · {season(code,r['Giờ ICT'].month)}")
-live,hourly,terrain,network,old,science=st.tabs(["Tổng quan","Dự báo từng giờ","Mây · Tầm nhìn · Địa hình","22 sân bay","Kho SANBAY","Phương pháp"])
+upwind={};regional={};g=pd.DataFrame();combined=pd.DataFrame()
+radius=st.session_state.get('drop_radius',10)
+if not d.empty:
+    try:
+        with st.spinner("Đang đọc địa hình và hoàn lưu…"):upwind,regional=get_upwind(dem,site_meta)
+    except Exception:pass
+    guidance=enrich(result['rows'],prof,grid_z,dem,upwind,site_meta,radius,regional)
+    g=frame(guidance,horizon)
+    extra_cols=['valid_utc','weather_model','cloud_candidate_lower_ft','cloud_candidate_upper_ft','vis_terrain_scenario_m','fog_status','low_cloud_screen']
+    combined=d.merge(g[extra_cols],on='valid_utc',how='left',validate='one_to_one')
+live,hourly,terrain,network,old,science=st.tabs(["Bảng giờ","Hình thế & biểu đồ","Mây · địa hình","22 sân bay","Đối chiếu SANBAY","Phương pháp"])
 with live:
-    st.subheader("Dự báo theo giờ")
     if d.empty:st.warning("Chưa có giờ dự báo hợp lệ.")
     else:
-        metric_grid([('Tầm nhìn IFS',n(r.get('visibility'),'m',0)),('Nhiệt độ',n(r.get('temperature_2m'),'°C')),('Gió 10 m',n(r.get('wind_speed_10m'),'kt')),('Điểm sương',n(r.get('dew_point_2m'),'°C')),('Độ ẩm',n(r.get('rh_pct'),'%',0)),('LCL',n(r.get('lcl_ft_agl'),'ft AGL',0))])
-        st.caption("ECMWF IFS 9 km qua Open-Meteo · VIS nguyên bản · Giờ khởi tạo không xác minh được từ API liên tục.")
-        var=st.selectbox("Biểu đồ diễn biến",['Tầm nhìn (m)','Nhiệt độ (°C)','Gió (kt)','LCL (ft)'])
-        col={'Tầm nhìn (m)':'visibility','Nhiệt độ (°C)':'temperature_2m','Gió (kt)':'wind_speed_10m','LCL (ft)':'lcl_ft_agl'}[var]
-        st.line_chart(d.set_index('Giờ ICT')[[col]].rename(columns={col:var}),height=265,color='#177e96')
-        st.markdown("#### Chẩn đoán lớp thấp")
-        metric_grid([('Mật độ khí mô hình',n(r.get('density_kg_m3'),'kg/m³',3)),('Độ cao mật độ ISA',n(r.get('density_altitude_ft'),'ft',0)),('Áp suất mô hình',n(r.get('surface_pressure'),'hPa'))])
-        if code=='VVTX':
-            st.markdown("**Gió đường băng · Bắc thực**")
-            st.dataframe([{'Hướng thực (°)':heading,'Ngược (kt)':r.get(f'rwy{i}_headwind_kt'),'Xuôi (kt)':r.get(f'rwy{i}_tailwind_kt'),'Ngang (kt)':r.get(f'rwy{i}_crosswind_kt'),'Giật ngang (kt)':r.get(f'rwy{i}_gust_cross_kt')} for i,heading in enumerate([128.79,308.80],1)],hide_index=True)
-        st.caption("Mật độ ISA tại điểm mô hình không phải hiệu năng sân bay; gió giật ngang giả định cùng hướng trung bình.")
-        with st.expander("Bảng dự báo đầy đủ & tải CSV"):
-            st.dataframe(d,hide_index=True);st.download_button("Tải CSV dự báo",d.to_csv(index=False),f"{code}_IFS_Physics_V28.csv","text/csv")
+        st.subheader(f"Dự báo {code} · {r['Giờ ICT'].strftime('%d/%m %H:%M')} ICT")
+        selected_row=combined.iloc[min(selected,len(combined)-1)].to_dict()
+        st.markdown(overview_cards(selected_row),unsafe_allow_html=True)
+        st.caption("ECMWF IFS 9 km · VIS nguồn. Dấu — là thiếu dữ liệu; khoảng mây là mẫu profile 0,25°, không phải trần mây. Chưa xác minh giờ khởi tạo.")
+        st.subheader("Bảng dự báo từng giờ")
+        days=list(dict.fromkeys(local_time(x).date() for x in combined.to_dict('records')))
+        f1,f2=st.columns([1,1])
+        with f1:day=st.selectbox("Chọn ngày",['Tất cả']+days,format_func=lambda x:x if isinstance(x,str) else x.strftime('%d/%m/%Y'))
+        with f2:mode=st.selectbox("Nhóm số liệu",['Gọn','Tổng hợp','Mây · gió','Nhiệt · mưa'])
+        records=combined.to_dict('records')
+        if day!='Tất cả':records=[x for x in records if local_time(x).date()==day]
+        st.markdown('<div class="db-legend">Màu tầm nhìn: <span class="db-vis very-low">&lt; 1 km</span><span class="db-vis low">1–&lt;3 km</span><span class="db-vis reduced">3–&lt;5 km</span><span class="db-vis normal">≥5 km</span></div>',unsafe_allow_html=True)
+        st.caption("Màu chỉ hỗ trợ đọc số liệu, không phải ngưỡng khai thác. Hàng xanh nhạt là giờ đang chọn. Mưa là tổng giờ trước; * khoảng độ cao mẫu AGL, không phải ceiling.")
+        st.markdown(hour_table(records,r['valid_utc'],mode),unsafe_allow_html=True)
+        export=combined if day=='Tất cả' else combined[combined['Giờ ICT'].dt.date==day]
+        st.download_button("Tải CSV theo ngày đã chọn",export.to_csv(index=False),f"{code}_DUBAO_V28.csv","text/csv")
+        with st.expander("Thông số chi tiết giờ đã chọn"):
+            metric_grid([('Mật độ khí mô hình',n(r.get('density_kg_m3'),'kg/m³',3)),('Độ cao mật độ ISA',n(r.get('density_altitude_ft'),'ft',0)),('Áp suất mô hình',n(r.get('surface_pressure'),'hPa')),('Độ cao ngưng kết LCL',n(r.get('lcl_ft_agl'),'ft AGL',0)),('Mây thấp mô hình',n(r.get('cloud_cover_low'),'%',0)),('Gió giật',n(r.get('wind_gusts_10m'),'kt'))])
+            if code=='VVTX':
+                st.markdown("**Gió đường băng · Bắc thực**")
+                st.dataframe([{'Hướng thực (°)':heading,'Ngược (kt)':r.get(f'rwy{i}_headwind_kt'),'Xuôi (kt)':r.get(f'rwy{i}_tailwind_kt'),'Ngang (kt)':r.get(f'rwy{i}_crosswind_kt'),'Giật ngang (kt)':r.get(f'rwy{i}_gust_cross_kt')} for i,heading in enumerate([128.79,308.80],1)],hide_index=True)
+            st.caption("Mật độ ISA không phải hiệu năng sân bay; gió giật ngang giả định cùng hướng trung bình.")
         if result['qc']:st.warning("Có trường thiếu hoặc ngoài miền hợp lệ; giữ giá trị trống.")
         with st.expander("Kiểm tra nguồn dữ liệu"):st.json({k:v for k,v in result.items() if k!='rows'})
 with hourly:
     st.subheader(f"Dự báo vật lý theo giờ · {code}")
     if d.empty:st.warning("Không có dữ liệu IFS hợp lệ.")
     else:
-        st.caption("VIS IFS gốc, tín hiệu sương mù, lớp mây lấy mẫu và kịch bản chuyển tải khối khí theo địa hình. Không có xác suất MOS.")
-        try:
-            with st.spinner("Đang đọc tám điểm thượng lưu IFS…"):upwind,regional=get_upwind(dem,site_meta)
-        except Exception:upwind={};regional={}
-        if not upwind:st.warning("Không có dữ liệu thượng lưu hợp lệ. Không tính kịch bản VIS địa hình.")
-        else:st.success(f"Đã đọc {len(upwind)}/8 sector thượng lưu · cách ARP 15 km")
-        radius=st.slider("Bán kính giọt giả định (µm) — kịch bản quang học",min_value=3,max_value=30,value=10,step=1)
-        st.caption("10 µm là lựa chọn minh họa có thể thay đổi, không phải hệ số VVTX được huấn luyện. Mô hình khối khí đoạn nhiệt ẩm lý tưởng, không có trộn, mưa rơi hoặc trao đổi nhiệt bề mặt.")
-        guidance=enrich(result['rows'],prof,grid_z,dem,upwind,site_meta,radius,regional)
-        g=frame(guidance,horizon)
+        st.caption("Bối cảnh khí hậu và hoàn lưu, tín hiệu sương mù, lớp mây mẫu và biểu đồ diễn biến.")
+        if not upwind:st.warning("Không có dữ liệu thượng lưu hợp lệ; không tính kịch bản VIS địa hình.")
+        else:st.caption(f"Thượng lưu {len(upwind)}/8 điểm · hoàn lưu {len(regional)}/4 điểm")
+        with st.expander("Thiết lập kịch bản vật lý"):
+            st.slider("Bán kính giọt giả định (µm)",min_value=3,max_value=30,value=10,step=1,key='drop_radius')
+            st.caption("10 µm chỉ là lựa chọn minh họa, không phải hệ số đã huấn luyện. Khối khí lý tưởng không trộn, không trao đổi nhiệt với mặt đất.")
         cur=g.iloc[min(selected,len(g)-1)].to_dict()
+        st.markdown("#### Hình thế từng ngày")
+        from dubao_ui import num
+        for day,part in combined.groupby(combined['Giờ ICT'].dt.date,sort=True):
+            # Only summaries of sampled predictions; do not invent categories.
+            vals=part['weather_model'].dropna().value_counts()
+            wx='; '.join(str(v) for v in vals.index[:3]) if len(vals) else 'Chưa có mã thời tiết'
+            with st.expander(f"{day.strftime('%d/%m')} · {wx}",expanded=day==r['Giờ ICT'].date()):
+                st.write(f"Tầm nhìn thấp nhất: {num(part['visibility'].min())} m · Gió giật lớn nhất: {num(part['wind_gusts_10m'].max(),1)} kt · Mưa cộng các giờ đã chọn: {num(part['precipitation'].sum(min_count=len(part)),1)} mm.")
+                dg=g[g['Giờ ICT'].dt.date==day]
+                st.write('Hoàn lưu 850 hPa trong các giờ: '+', '.join(dict.fromkeys(dg['flow_850'].astype(str))))
+                st.caption("Tổng hợp giờ mô hình, chưa phải bản tin synoptic chính thức.")
+        st.markdown("#### Biểu đồ diễn biến")
+        var=st.selectbox("Yếu tố hiển thị",['Tầm nhìn (m)','Nhiệt độ (°C)','Gió (kt)','Mưa (mm)','Mây thấp (%)'])
+        col={'Tầm nhìn (m)':'visibility','Nhiệt độ (°C)':'temperature_2m','Gió (kt)':'wind_speed_10m','Mưa (mm)':'precipitation','Mây thấp (%)':'cloud_cover_low'}[var]
+        if combined[col].notna().any():st.line_chart(combined.set_index('Giờ ICT')[[col]].rename(columns={col:var}),height=240,color='#17877e')
+        else:st.info("Thiếu dữ liệu yếu tố đã chọn.")
         st.markdown("#### Tín hiệu tại giờ đang chọn")
         st.write(cur['season']+' · '+cur['flow_850']+' · '+cur['weather_model'])
         metric_grid([('Gió 10 m',n(cur['wind_kt'],'kt')),('Hướng gió',n(cur['wind_direction_deg'],'°',0)),('Gió giật',n(cur['gust_kt'],'kt')),('Biến áp 3h',n(cur['pressure_trend_3h_hpa'],'hPa')),('CAPE mô hình',n(cur['cape_jkg'],'J/kg',0)),('Shear vector 10–100 m',n(cur['shear_10_100_s1'],'s⁻¹',3))])
@@ -138,9 +157,10 @@ with hourly:
         cc=[k for k in names2 if g[k].notna().any()]
         if cc:st.line_chart(g.set_index('Giờ ICT')[cc].rename(columns=names2),height=245)
         st.caption("Cận lấy mẫu pressure-level 0,25° không phải ceiling. Ngưỡng 1000 ft chỉ để căn cứ xem xét mô hình, không phải giới hạn khai thác.")
-        st.markdown("#### Bảng từng giờ")
+        st.markdown("#### Số liệu chuyên sâu")
         names3={'Giờ ICT':'Giờ ICT','fog_status':'Tín hiệu sương mù','low_cloud_screen':'Mây thấp (sàng lọc)','vis_ifs_m':'VIS IFS (m)','vis_terrain_scenario_m':'VIS kịch bản (m)','parcel_mor_m':'MOR khối khí (m)','parcel_lwc_gm3':'LWC (g/m³)','cloud_candidate_lower_ft':'Mây cận dưới (ft)','cloud_candidate_upper_ft':'Mây cận trên (ft)','lcl_ft_agl':'LCL (ft)','rh_pct':'RH (%)','wind_kt':'Gió (kt)','precip_mm':'Mưa (mm/h trước)','pbl_m':'PBL (m)','parcel_status':'Trạng thái khối khí','upwind_bearing_deg':'Hướng thượng lưu (°)','parcel_dz_m':'Δz (m)','weather_model':'Hiện tượng WMO IFS','season':'Mùa khí hậu','flow_850':'Hoàn lưu 850 hPa','wind_direction_deg':'Hướng gió (°)','gust_kt':'Gió giật (kt)','shear_10_100_s1':'Shear (s⁻¹)','pressure_trend_3h_hpa':'ΔMSLP 3h (hPa)','cape_jkg':'CAPE (J/kg)','cloud_low_pct':'Mây thấp (%)','mslp_grad_e_hpa_100km':'Gradient MSLP E (hPa/100km)','mslp_grad_n_hpa_100km':'Gradient MSLP N (hPa/100km)','div10_s1':'Phân kỳ 10m (s⁻¹)'}
-        st.dataframe(g[list(names3)].rename(columns=names3),hide_index=True,height=450)
+        with st.expander("Bảng chẩn đoán vật lý đầy đủ"):
+            st.dataframe(g[list(names3)].rename(columns=names3),hide_index=True,height=450)
         st.download_button("Tải CSV chẩn đoán từng giờ",g.to_csv(index=False),f"{code}_Physics_V28_r{radius}um.csv","text/csv")
         with st.expander("Cách đọc trạng thái và điều kiện áp dụng"):
             st.markdown("IFS mã 45/48: tín hiệu từ mã thời tiết mô hình, không phải METAR. VIS < 1000 m + RH ≥ 95% + không mưa: sàng lọc gần bão hòa. Hỗ trợ bức xạ: bức xạ sóng ngắn bằng 0 trong giờ trước, T giảm trong 1 giờ, RH ≥95%, không mưa, gió ≤8 kt. Đây là ngưỡng nghiên cứu, không phải hệ số fit VVTX. DIRECTION_MISMATCH / NO_UPWIND / NO_SECTOR: không đủ thông tin để chuyển tải. NO_CONDENSATE: khối khí giả định không tạo nước lỏng. Không suy ra loại sương mù thực tế hoặc xác suất.")
@@ -189,7 +209,7 @@ with network:
         try:
             with st.spinner("Đọc IFS cho 22 điểm…"):net=frame(get_network(),99999)
             if not net.empty:
-                net=net[net['Giờ ICT']<pd.Timestamp.now(tz='Asia/Ho_Chi_Minh').floor('h')+pd.Timedelta(hours=horizon)]
+                net=net[net['Giờ ICT']<FORECAST_START+pd.Timedelta(hours=horizon)]
                 st.success(f"Đã nhận {net['code'].nunique()}/22 điểm có dữ liệu theo giờ")
                 sm=net.groupby('code').agg(VIS_min_m=('visibility','min'),Gio_giat_max_kt=('wind_gusts_10m','max'),May_thap_max_pct=('cloud_cover_low','max'),So_gio=('valid_utc','count')).reset_index()
                 sm['Khu vực']=sm['code'].map(lambda c:REGION_NAMES[REGIONS[c]])
