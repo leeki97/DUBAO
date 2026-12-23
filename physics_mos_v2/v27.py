@@ -61,7 +61,7 @@ def saturation_adjustment(temp_c,dew_c,p_hpa,dz_m):
     rho=p1*100/(RD*(t+273.15)*(1+.608*qv-ql))
     return {'temperature_c':t,'pressure_hpa':p1,'q_total':q,'q_vapor':qv,'q_liquid':ql,'lwc_gm3':rho*ql*1000,
             'rh_pct':100*min(1,(qv*p1/(.622+.378*qv))/es_hpa(t))}
-def parcel_scenario(row,upwind,r_um=10):
+def parcel_scenario(row,upwind,r_um=10,site_z=19):
     """Same-valid-time idealized inflow displacement, not an air trajectory / local forecast."""
     w,d=row.get('wind_speed_10m'),row.get('wind_direction_10m')
     if not finite(w,d,r_um) or w<=0 or r_um<=0 or not upwind:return {'status':'NO_UPWIND'}
@@ -73,7 +73,8 @@ def parcel_scenario(row,upwind,r_um=10):
     # Source must be flowing broadly toward the airport; angular tolerance = one sector.
     if not finite(x.get('wind_direction_10m'),x.get('wind_speed_10m')) or x['wind_speed_10m']<=0 or circular_distance(x['wind_direction_10m'],bearing)>45:
         return {'status':'DIRECTION_MISMATCH','bearing':bearing}
-    dz=19-src['elev_m']
+    if not finite(site_z):return {"status":"NO_SITE_ELEVATION"}
+    dz=site_z-src['elev_m']
     a=saturation_adjustment(x.get('temperature_2m'),x.get('dew_point_2m'),x.get('surface_pressure'),dz)
     if a is None:return {'status':'INVALID_PARCEL','bearing':bearing}
     lwc=a['lwc_gm3'];mor=mor_m(fog_beta(lwc/1000,r_um*1e-6))
@@ -109,8 +110,9 @@ def hourly_guidance(rows,profiles,grid_z,dem,upwind,r_um=10):
     out=[];prev=None
     for r in rows:
         p=profiles.get(r['valid_utc'],[])
-        c=cloud_diagnostic(p,19,grid_z);geo=terrain_diagnostic(dem,r.get('wind_direction_10m'),r.get('wind_speed_10m'),p,grid_z)
-        q=parcel_scenario(r,upwind,r_um)
+        site_z=dem['arp']['elevation_m']
+        c=cloud_diagnostic(p,site_z,grid_z);geo=terrain_diagnostic(dem,r.get('wind_direction_10m'),r.get('wind_speed_10m'),p,grid_z) if dem['points'] else None
+        q=parcel_scenario(r,upwind,r_um,site_z)
         lower,upper=c['lower_ft'],c['upper_ft']
         if c['status']!='MODEL_LAYER_CANDIDATE':low_cloud='Chưa xác định'
         elif finite(upper) and upper<=1000:low_cloud='Mẫu mây ≤1000 ft'

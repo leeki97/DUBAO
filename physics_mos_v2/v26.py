@@ -4,7 +4,7 @@ IFS025 pressure profiles are separate from surface IFS 9 km.
 from math import log, sqrt, radians, cos, sin, atan2, degrees
 from .physics import finite, es_hpa, humidity, lcl_m, G, RD, RV, FT, KT, fog_beta, mor_m
 from .v25 import utc_hour
-LEVELS=(1000,925,850,700)
+LEVELS=(1000,975,950,925,900,850,700)
 PROFILE_FIELDS={f'{x}_{p}hPa':unit for p in LEVELS for x,unit in (
     ('temperature','°C'),('relative_humidity','%'),('geopotential_height','m'),
     ('cloud_cover','%'),('wind_speed','kn'),('wind_direction','°'))}

@@ -13,7 +13,8 @@ def get_json(url, params, headers=None):
         return json.loads(b)
 def fetch_ifs(lat,lon):
     from physics_mos_v2.v27 import EXTRA_FIELDS
-    return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs',hourly=','.join([*FIELDS,*EXTRA_FIELDS]),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+    from physics_mos_v2.v28 import NEW_FIELDS
+    return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs',hourly=','.join([*FIELDS,*EXTRA_FIELDS,*NEW_FIELDS]),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
 def validate_config(url,key):
     url=url.rstrip('/')
     u=urlsplit(url)
@@ -49,10 +50,44 @@ def decode_product(body):
 
 def fetch_profile(lat,lon):
     from physics_mos_v2.v26 import PROFILE_FIELDS
-    return get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=lat,longitude=lon,models='ecmwf_ifs025',hourly=','.join(PROFILE_FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+    params=dict(latitude=lat,longitude=lon,models='ecmwf_ifs025',hourly=','.join(PROFILE_FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4)
+    try:return get_json('https://api.open-meteo.com/v1/forecast',params)
+    except urllib.error.HTTPError as exc:
+        if exc.code!=400:raise
+        params['hourly']=','.join(k for k in PROFILE_FIELDS if k.endswith(('_1000hPa','_925hPa','_850hPa','_700hPa')))
+        return get_json('https://api.open-meteo.com/v1/forecast',params)
 
 def fetch_upwind(dem):
     from physics_mos_v2.v27 import UP_FIELDS,upstream_points,upstream_rows
     points=upstream_points(dem)
     j=get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=','.join(str(p['lat']) for p in points),longitude=','.join(str(p['lon']) for p in points),models='ecmwf_ifs',hourly=','.join(UP_FIELDS),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
     return upstream_rows(j,points)
+
+def fetch_dem(site):
+    from physics_mos_v2.v28 import dem_points,make_dem
+    points=dem_points(site['lat'],site['lon'])
+    j=get_json('https://api.open-meteo.com/v1/elevation',dict(latitude=','.join(str(p['lat']) for p in points),longitude=','.join(str(p['lon']) for p in points)))
+    return make_dem(site,points,j.get('elevation'))
+def fetch_network(sites):
+    # One batch, only minimal fields, distinct airport coordinates; no 22x extended API calls.
+    from physics_mos_v2.v27 import hourly_fields
+    from physics_mos_v2.v28 import WX
+    fields={k:FIELDS[k] for k in ('visibility','wind_speed_10m','wind_direction_10m','wind_gusts_10m','temperature_2m','cloud_cover_low')}
+    fields['weather_code']=('wmo code',0,99)
+    j=get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=','.join(str(p['lat']) for p in sites),longitude=','.join(str(p['lon']) for p in sites),models='ecmwf_ifs',hourly=','.join(fields),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+    if not isinstance(j,list) or len(j)!=len(sites):raise ValueError('network count')
+    out=[]
+    for i,(p,a) in enumerate(zip(sites,j)):
+        if ('location_id' in a and a['location_id']!=i) or not finite(a.get('latitude'),a.get('longitude')) or abs(a['latitude']-p['lat'])>.2 or abs(a['longitude']-p['lon'])>.2:continue
+        for t,r in hourly_fields(a,fields).items():
+            out.append({'code':p['code'],'valid_utc':t,**r,'weather_model':WX.get(r['weather_code'],'Thiếu / mã khác')})
+    return out
+
+def fetch_context(dem,site):
+    from physics_mos_v2.v27 import UP_FIELDS,upstream_points,upstream_rows
+    from physics_mos_v2.v28 import regional_points,regional_rows,REGIONAL_FIELDS
+    local=upstream_points(dem);regional=regional_points(site['lat'],site['lon']);points=local+regional
+    fields={**UP_FIELDS,**REGIONAL_FIELDS}
+    j=get_json('https://api.open-meteo.com/v1/forecast',dict(latitude=','.join(str(p['lat']) for p in points),longitude=','.join(str(p['lon']) for p in points),models='ecmwf_ifs',hourly=','.join(fields),wind_speed_unit='kn',timezone='GMT',forecast_days=4))
+    if not isinstance(j,list) or len(j)!=len(points) or any('location_id' in a and a['location_id']!=i for i,a in enumerate(j)):raise ValueError('context count/order')
+    return upstream_rows(j[:len(local)],local),regional_rows(j[len(local):],regional)
